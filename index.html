@@ -276,18 +276,30 @@ document.getElementById('gateBtn').onclick=async()=>{
 };
 document.getElementById('gateCode').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('gateBtn').click(); });
 
+function unlockApp(){
+  document.getElementById('gate').style.display='none';
+  document.getElementById('app').hidden=false;
+}
 async function boot(){
   if(!CODE()){ showGate(); return; }
-  for(let i=0;i<3;i++){
+  unlockApp();
+  $('out').className=''; say('جارٍ التحميل…');
+  const waits=[0,1500,3000,5000,8000];
+  for(let i=0;i<waits.length;i++){
+    if(waits[i]) await new Promise(x=>setTimeout(x,waits[i]));
     try{
       const r=await call();
       if(r.gate){ localStorage.removeItem('code'); showGate(''); return; }
+      if(!r.names) throw new Error('no names');
+      $('name').innerHTML='<option value="">اختر اسمك</option>';
       r.names.forEach(n=>$('name').add(new Option(n)));
       $('name').value=localStorage.name||''; $('out').className=''; say('');
       refreshBinding(); return;
-    }catch(e){ await new Promise(x=>setTimeout(x,2000)); }
+    }catch(e){}
   }
-  $('out').className='err'; say('تعذّر الاتصال بالخادم. تأكد من الإنترنت وأعد تحميل الصفحة.');
+  $('out').className='err';
+  say('تعذّر الاتصال بالخادم. تأكد من الإنترنت واضغط هنا للمحاولة مرة تانية.');
+  $('out').onclick=()=>{ $('out').onclick=null; boot(); };
 }
 boot();
 if('serviceWorker' in navigator){ addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }
