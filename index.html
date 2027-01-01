@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="دوام İMTİLAA">
+<meta name="theme-color" content="#161616">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
 <title>دوام İMTİLAA</title>
 <style>
 :root{color-scheme:light dark}
@@ -15,6 +21,9 @@ button.ghost{background:#8883}
 button:disabled{opacity:.5}
 #out{text-align:center;font-size:1.1rem;min-height:3rem}
 #leave,#appt{display:none}
+#regBox{display:none}
+#out.err{color:#c62828;font-weight:700;line-height:1.5}
+#out.ok{color:#146c5a;font-weight:700}
 #adminBox{display:none;margin-top:1rem}
 #adminBox table{width:100%;border-collapse:collapse;font-size:.95rem}
 #adminBox td,#adminBox th{padding:.4rem;border-bottom:1px solid #8884;text-align:right}
@@ -37,7 +46,7 @@ button:disabled{opacity:.5}
 
 <div id="appt">
   <input id="where" placeholder="وين رايح؟">
-  <button id="sendAppt">تسجيل الخروج للموعد</button>
+  <button id="sendAppt">تسجيل الخروج</button>
 </div>
 
 <p id="out" role="status">جارٍ التحميل…</p>
@@ -57,7 +66,7 @@ button:disabled{opacity:.5}
 
 <script>
 const ADMIN=/(\?|&)admin=1/.test(location.search);
-const API_BASE='https://script.google.com/macros/s/AKfycbzwsAFn2PRKIiVCCrvK2Ix6TNlaYpqwwBo5AaIC6qO6CW_d2WjBg_mPsvlfk5kTcsNgUw/exec';
+const API_BASE='https://script.google.com/macros/s/AKfycbyCu8nYbhLTWEsOnp81-Y3-Tv9xywvMYIEu2crNyTNbAVIPRKb5iNWugp9Jh6zn1qoDug/exec';
 const API=ADMIN?API_BASE+'?admin=1':API_BASE;
 const $=id=>document.getElementById(id);
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
@@ -68,7 +77,8 @@ async function call(body){
  if(r.error) throw Error(r.error); return r;
 }
 const position=()=>new Promise(res=>navigator.geolocation.getCurrentPosition(
- p=>res({lat:p.coords.latitude,lng:p.coords.longitude}),()=>res(null),{enableHighAccuracy:true,timeout:8000}));
+ p=>res({lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy)}),
+ ()=>res(null),{enableHighAccuracy:true,timeout:10000,maximumAge:0}));
 
 async function assert(name){
  const {challenge,credId}=await call({action:'challenge',name});
@@ -84,8 +94,8 @@ async function run(fn){
  const name=$('name').value; if(!name) return say('اختر اسمك أولاً');
  localStorage.name=name;
  const btns=document.querySelectorAll('button'); btns.forEach(b=>b.disabled=true); say('لحظة…');
- try{ say((await fn(name)).ok); }
- catch(e){ say(e.name==='NotAllowedError'?'ألغيت البصمة، جرّب مرة تانية':e.message); }
+ try{ const r=await fn(name); $('out').className='ok'; say(r.ok); }
+ catch(e){ $('out').className='err'; say(e.name==='NotAllowedError'?'ألغيت البصمة، جرّب مرة تانية':e.message); }
  btns.forEach(b=>b.disabled=false);
 }
 
@@ -102,11 +112,11 @@ $('reg').onclick=()=>run(async name=>{
 });
 
 // الأزرار بترتيبها المطلوب
-const TYPES=['حضور','انصراف','بداية الاستراحة','نهاية الاستراحة','إجازة','إذن خروج ضمن أوقات العمل','عودة من الإذن','طالع على موعد'];
+const TYPES=['حضور','انصراف','بداية الاستراحة','نهاية الاستراحة','إجازة','إذن خروج ضمن أوقات العمل','عودة من الإذن','خروج إلى موعد للعمل','العودة من موعد العمل'];
 TYPES.forEach(type=>{
  const b=document.createElement('button'); b.textContent=type; $('acts').append(b);
  if(type==='إجازة'){ b.className='ghost'; b.onclick=()=>{ const v=$('leave').style.display==='block'; $('leave').style.display=v?'none':'block'; $('appt').style.display='none'; }; return; }
- if(type==='طالع على موعد'){ b.className='ghost'; b.onclick=()=>{ const v=$('appt').style.display==='block'; $('appt').style.display=v?'none':'block'; $('leave').style.display='none'; }; return; }
+ if(type==='خروج إلى موعد للعمل'){ b.className='ghost'; b.onclick=()=>{ const v=$('appt').style.display==='block'; $('appt').style.display=v?'none':'block'; $('leave').style.display='none'; }; return; }
  b.onclick=()=>run(async name=>{
    const where=position();
    const a=await assert(name);
@@ -123,7 +133,9 @@ $('sendLeave').onclick=()=>run(async name=>{
 $('sendAppt').onclick=()=>run(async name=>{
  if(!$('where').value.trim()) throw Error('اكتب وين رايح');
  const a=await assert(name);
- return call({action:'punch',name,type:'طالع على موعد',reason:$('where').value.trim(),...a});
+ const where=position();
+ const r=await call({action:'punch',name,type:'خروج إلى موعد للعمل',reason:$('where').value.trim(),pos:await where,...a});
+ $('appt').style.display='none'; $('where').value=''; return r;
 });
 
 $('adminBtn').onclick=()=>run(async name=>{
@@ -137,18 +149,27 @@ $('adminBtn').onclick=()=>run(async name=>{
 
 async function refreshBinding(){
   const name=$('name').value;
-  if(!name){ $('regBox').style.display='block'; return; }
+  $('regBox').style.display='none';
+  if(!name) return;
   try{ const {credId}=await call({action:'challenge',name});
-       $('regBox').style.display = credId ? 'none' : 'block'; }
-  catch(e){ $('regBox').style.display='block'; }
+       $('regBox').style.display=credId ? 'none' : 'block'; }
+  catch(e){ $('regBox').style.display='none'; }
 }
 $('name').onchange=refreshBinding;
 
-call().then(r=>{
-  r.names.forEach(n=>$('name').add(new Option(n)));
-  $('name').value=localStorage.name||''; say('');
-  refreshBinding();
-}).catch(()=>say('تعذّر الاتصال'));
+async function boot(){
+  for(let i=0;i<3;i++){
+    try{
+      const r=await call();
+      r.names.forEach(n=>$('name').add(new Option(n)));
+      $('name').value=localStorage.name||''; $('out').className=''; say('');
+      refreshBinding(); return;
+    }catch(e){ await new Promise(x=>setTimeout(x,2000)); }
+  }
+  $('out').className='err'; say('تعذّر الاتصال بالخادم. تأكد من الإنترنت وأعد تحميل الصفحة.');
+}
+boot();
+if('serviceWorker' in navigator){ addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }
 </script>
 </body>
 </html>
