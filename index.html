@@ -2,67 +2,147 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="دوام İMTİLAA">
-<meta name="theme-color" content="#161616">
+<meta name="theme-color" content="#121212">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <title>دوام İMTİLAA</title>
 <style>
-:root{color-scheme:light dark}
-body{font-family:system-ui,sans-serif;max-width:26rem;margin:auto;padding:1.5rem}
-h1{font-size:1.5rem}
-select,input,button{width:100%;box-sizing:border-box;font:inherit;padding:1rem;margin:.4rem 0;border-radius:.8rem;border:1px solid #8886}
-button{background:#146c5a;color:#fff;border:0;font-weight:700}
-button.ghost{background:#8883}
-button:disabled{opacity:.5}
-#out{text-align:center;font-size:1.1rem;min-height:3rem}
-#leave,#appt{display:none}
-#regBox{display:none}
-#out.err{color:#c62828;font-weight:700;line-height:1.5}
-#out.ok{color:#146c5a;font-weight:700}
-#adminBox{display:none;margin-top:1rem}
-#adminBox table{width:100%;border-collapse:collapse;font-size:.95rem}
-#adminBox td,#adminBox th{padding:.4rem;border-bottom:1px solid #8884;text-align:right}
-.muted{font-size:.85rem;opacity:.75;text-align:center}
+:root{
+  --bg:#121212; --card:#1b1b1b; --line:#2c2c2c; --fg:#f4f4f4; --muted:#9b9b9b;
+  --yellow:#ffcc01; --green:#3ddc84; --red:#ff5a52;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{
+  background:var(--bg); color:var(--fg);
+  font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Naskh Arabic",sans-serif;
+  font-size:17px; line-height:1.6;
+  max-width:26rem; margin-inline:auto; padding:22px 16px 44px;
+}
+.top{display:flex; align-items:center; gap:12px; margin-bottom:22px}
+.logo{width:46px; height:46px; border-radius:12px; display:block}
+h1{font-size:1.3rem; margin:0; font-weight:800; letter-spacing:.2px}
+.sub{margin:1px 0 0; font-size:.82rem; color:var(--muted)}
+.lbl{font-size:.82rem; color:var(--muted); font-weight:700; letter-spacing:.2px; margin:0 0 10px}
+.card{background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px; margin-bottom:18px}
+.grp{--accent:#888}
+.grp .lbl{color:var(--accent)}
+.grp .lbl::before{content:""; display:inline-block; width:8px; height:8px; border-radius:50%;
+  background:var(--accent); margin-inline-end:8px; vertical-align:.05em}
+select{
+  width:100%; font:inherit; font-size:1.05rem; font-weight:600; padding:15px 14px;
+  border-radius:14px; border:1px solid var(--line); background:#0e0e0e; color:var(--fg);
+  appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(0% + 18px) 50%,calc(0% + 24px) 50%;
+  background-size:6px 6px,6px 6px; background-repeat:no-repeat;
+}
+#out{margin:12px 0 0; min-height:1.5rem; font-size:1rem; text-align:center; color:var(--muted)}
+#out.ok{color:var(--green); font-weight:800}
+#out.err{color:var(--red); font-weight:800; line-height:1.55}
+#out.err::before{content:"!"; display:inline-block; width:1.3em; height:1.3em; line-height:1.3em;
+  border-radius:50%; background:var(--red); color:#121212; font-weight:900; margin-inline-end:.45em; vertical-align:-.15em}
+.grid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+button{
+  width:100%; font:inherit; font-size:1.02rem; font-weight:700; padding:18px 12px;
+  border-radius:16px; border:1px solid var(--line); background:#202020; color:var(--fg);
+  cursor:pointer; transition:transform .06s ease, background .15s ease;
+}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.45}
+.grid button{min-height:70px; display:flex; align-items:center; justify-content:center; text-align:center}
+#g1 button:first-child{background:var(--yellow); color:#141414; border-color:var(--yellow)}
+.grp.single button{background:#202020}
+#leave,#appt{display:none; margin-top:14px; padding-top:14px; border-top:1px solid var(--line)}
+#regBox{display:none; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px; margin-bottom:18px}
+#regBox button{background:var(--yellow); color:#141414; border-color:var(--yellow)}
+input{
+  width:100%; font:inherit; font-size:1rem; padding:14px; margin-bottom:10px;
+  border-radius:14px; border:1px solid var(--line); background:#0e0e0e; color:var(--fg);
+}
+input::placeholder{color:#6f6f6f}
+#sendLeave,#sendAppt{background:var(--yellow); color:#141414; border-color:var(--yellow)}
+.muted{font-size:.85rem; color:var(--muted); text-align:center}
+#adminBtn{background:transparent; border:0; color:var(--muted); font-weight:600; font-size:.92rem; padding:16px}
+#adminBox{display:none; margin-top:16px; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px}
+#adminBox h3{margin:0 0 12px; font-size:1.05rem}
+#adminBox table{width:100%; border-collapse:collapse; font-size:.9rem}
+#adminBox td,#adminBox th{padding:9px 6px; border-bottom:1px solid var(--line); text-align:right}
+#adminBox th{color:var(--muted); font-weight:700; font-size:.8rem}
 </style>
 </head>
 <body>
-<h1>دوام İMTİLAA</h1>
-<select id="name"><option value="">اختر اسمك</option></select>
-<div id="acts"></div>
+<header class="top">
+  <img class="logo" src="icon-192.png" alt="İMTİLAA">
+  <div>
+    <h1>دوام İMTİLAA</h1>
+    <p class="sub">تسجيل الحضور والانصراف</p>
+  </div>
+</header>
 
-<div id="leave">
-  <label class="muted">من تاريخ</label>
-  <input type="date" id="from">
-  <label class="muted">إلى تاريخ</label>
-  <input type="date" id="to">
-  <input id="reason" placeholder="سبب الإجازة (اختياري)">
-  <button id="sendLeave">إرسال الإجازة</button>
-</div>
+<section class="card">
+  <p class="lbl">الموظف</p>
+  <select id="name"><option value="">اختر اسمك</option></select>
+  <p id="out" role="status">جارٍ التحميل…</p>
+</section>
 
-<div id="appt">
-  <input id="where" placeholder="وين رايح؟">
-  <button id="sendAppt">تسجيل الخروج</button>
-</div>
+<section class="card grp" style="--accent:#ffcc01">
+  <p class="lbl">الحضور والانصراف</p>
+  <div id="g1" class="grid"></div>
+</section>
 
-<p id="out" role="status">جارٍ التحميل…</p>
+<section class="card grp" style="--accent:#6ea8fe">
+  <p class="lbl">الاستراحة</p>
+  <div id="g2" class="grid"></div>
+</section>
+
+<section class="card grp" style="--accent:#b48ef2">
+  <p class="lbl">الإجازة</p>
+  <div id="g3" class="single"></div>
+  <div id="leave">
+    <label class="lbl">من تاريخ</label>
+    <input type="date" id="from" lang="tr-TR">
+    <label class="lbl">إلى تاريخ</label>
+    <input type="date" id="to" lang="tr-TR">
+    <input id="reason" placeholder="سبب الإجازة">
+    <button id="sendLeave">إرسال الإجازة</button>
+  </div>
+</section>
+
+<section class="card grp" style="--accent:#f2a03d">
+  <p class="lbl">الإذن</p>
+  <div id="g4" class="grid"></div>
+</section>
+
+<section class="card grp" style="--accent:#4ec9a5">
+  <p class="lbl">مواعيد العمل</p>
+  <div id="g5" class="grid"></div>
+  <div id="appt">
+    <label class="lbl">وين الموعد؟</label>
+    <input id="where" placeholder="مكان الموعد أو سبب المشوار">
+    <button id="sendAppt">تسجيل الخروج</button>
+  </div>
+</section>
 
 <div id="regBox">
-  <p class="muted">أول مرة على هذا التلفون</p>
+  <p class="lbl">أول مرة على هذا التلفون</p>
   <input id="pin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="الرقم السري">
-  <button id="reg" class="ghost">اربط التلفون ببصمتي</button>
+  <button id="reg">اربط التلفون ببصمتي</button>
 </div>
+
+<button id="adminBtn">عرض المدير</button>
 
 <div id="adminBox">
   <h3>عرض المدير</h3>
   <div id="adminTable"></div>
   <p class="muted">للقراءة فقط</p>
 </div>
-<button id="adminBtn" class="ghost">عرض المدير</button>
 
 <script>
 const ADMIN=/(\?|&)admin=1/.test(location.search);
@@ -95,7 +175,7 @@ async function run(fn){
  localStorage.name=name;
  const btns=document.querySelectorAll('button'); btns.forEach(b=>b.disabled=true); say('لحظة…');
  try{ const r=await fn(name); $('out').className='ok'; say(r.ok); }
- catch(e){ $('out').className='err'; say(e.name==='NotAllowedError'?'ألغيت البصمة، جرّب مرة تانية':e.message); }
+ catch(e){ $('out').className='err'; say(e.name==='NotAllowedError'?'ألغيت البصمة، جرّب مرة تانية':String(e.message||'').replace(/^\s*❌\s*/,'')); }
  btns.forEach(b=>b.disabled=false);
 }
 
@@ -113,9 +193,14 @@ $('reg').onclick=()=>run(async name=>{
 
 // الأزرار بترتيبها المطلوب
 const TYPES=['حضور','انصراف','بداية الاستراحة','نهاية الاستراحة','إجازة','إذن خروج ضمن أوقات العمل','عودة من الإذن','خروج إلى موعد للعمل','العودة من موعد العمل'];
+const GROUP={'حضور':'g1','انصراف':'g1','بداية الاستراحة':'g2','نهاية الاستراحة':'g2',
+ 'إجازة':'g3','إذن خروج ضمن أوقات العمل':'g4','عودة من الإذن':'g4',
+ 'خروج إلى موعد للعمل':'g5','العودة من موعد العمل':'g5'};
+const LABEL={'بداية الاستراحة':'الخروج إلى الاستراحة','نهاية الاستراحة':'العودة من الاستراحة',
+ 'إذن خروج ضمن أوقات العمل':'إذن ضمن العمل','عودة من الإذن':'العودة من الإذن للعمل'};
 TYPES.forEach(type=>{
- const b=document.createElement('button'); b.textContent=type; $('acts').append(b);
- if(type==='إجازة'){ b.className='ghost'; b.onclick=()=>{ const v=$('leave').style.display==='block'; $('leave').style.display=v?'none':'block'; $('appt').style.display='none'; }; return; }
+ const b=document.createElement('button'); b.textContent=LABEL[type]||type; $(GROUP[type]||'g1').append(b);
+ if(type==='إجازة'){ b.onclick=()=>{ const v=$('leave').style.display==='block'; $('leave').style.display=v?'none':'block'; $('appt').style.display='none'; }; return; }
  if(type==='خروج إلى موعد للعمل'){ b.className='ghost'; b.onclick=()=>{ const v=$('appt').style.display==='block'; $('appt').style.display=v?'none':'block'; $('leave').style.display='none'; }; return; }
  b.onclick=()=>run(async name=>{
    const where=position();
@@ -126,6 +211,7 @@ TYPES.forEach(type=>{
 
 $('sendLeave').onclick=()=>run(async name=>{
  if(!$('from').value||!$('to').value) throw Error('حدّد التاريخين');
+ if(!$('reason').value.trim()) throw Error('اكتب سبب الإجازة');
  const a=await assert(name);
  return call({action:'punch',name,type:'إجازة',from:$('from').value,to:$('to').value,reason:$('reason').value,...a});
 });
