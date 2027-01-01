@@ -62,6 +62,8 @@ button:disabled{opacity:.45}
 #g1 button:first-child{background:var(--yellow); color:#141414; border-color:var(--yellow)}
 .grp.single button{background:#202020}
 #leave,#appt{display:none; margin-top:14px; padding-top:14px; border-top:1px solid var(--line)}
+#gate{display:none}
+#app[hidden]{display:none}
 #regBox{display:none; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px; margin-bottom:18px}
 #regBox button{background:var(--yellow); color:#141414; border-color:var(--yellow)}
 input{
@@ -88,6 +90,15 @@ input::placeholder{color:#6f6f6f}
   </div>
 </header>
 
+<section id="gate" class="card">
+  <p class="lbl">كود الدخول</p>
+  <p class="muted" style="text-align:right;margin:0 0 12px">اكتب كود المكتب مرة واحدة على هذا التلفون، وبعدها ما بتحتاجه.</p>
+  <input id="gateCode" type="password" inputmode="numeric" autocomplete="new-password" placeholder="كود الدخول">
+  <button id="gateBtn">دخول</button>
+  <p id="gateMsg" class="muted" style="color:#ff5a52;min-height:1.2rem"></p>
+</section>
+
+<div id="app" hidden>
 <section class="card">
   <p class="lbl">الموظف</p>
   <select id="name"><option value="">اختر اسمك</option></select>
@@ -145,17 +156,20 @@ input::placeholder{color:#6f6f6f}
   <div id="adminTable"></div>
   <p class="muted">للقراءة فقط</p>
 </div>
+</div>
 
 <script>
 const ADMIN=/(\?|&)admin=1/.test(location.search);
-const API_BASE='https://script.google.com/macros/s/AKfycbyCu8nYbhLTWEsOnp81-Y3-Tv9xywvMYIEu2crNyTNbAVIPRKb5iNWugp9Jh6zn1qoDug/exec';
+const API_BASE='https://script.google.com/macros/s/AKfycbyfR78mzifc-26l67QTqb0L2ivWAAbhMJYzfXIJ1lDCRCBjWkhAIZN0drWc_bjxkKV6Qg/exec';
 const API=ADMIN?API_BASE+'?admin=1':API_BASE;
 const $=id=>document.getElementById(id);
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
 const raw=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 const say=t=>$('out').textContent=t;
+const CODE=()=>localStorage.code||'';
 async function call(body){
- const r=await(await fetch(API,body&&{method:'POST',body:JSON.stringify(body)})).json();
+ const url = body ? API : API + (API.indexOf('?')>=0?'&':'?') + 'code=' + encodeURIComponent(CODE());
+ const r=await(await fetch(url, body?{method:'POST',body:JSON.stringify(Object.assign({},body,{code:body.code||CODE()}))}:undefined)).json();
  if(r.error) throw Error(r.error); return r;
 }
 const position=()=>new Promise(res=>navigator.geolocation.getCurrentPosition(
@@ -245,10 +259,29 @@ async function refreshBinding(){
 }
 $('name').onchange=refreshBinding;
 
+function showGate(msg){
+  document.getElementById('gate').style.display='block';
+  document.getElementById('app').hidden=true;
+  document.getElementById('gateMsg').textContent=msg||'';
+}
+document.getElementById('gateBtn').onclick=async()=>{
+  const v=document.getElementById('gateCode').value.trim();
+  if(!v){ document.getElementById('gateMsg').textContent='اكتب الكود أولاً'; return; }
+  const b=document.getElementById('gateBtn'); b.disabled=true;
+  try{
+    const r=await call({action:'gate',code:v});
+    if(r.ok){ localStorage.code=v; document.getElementById('gateCode').value=''; showGate(''); document.getElementById('gate').style.display='none'; document.getElementById('app').hidden=false; boot(); }
+  }catch(e){ document.getElementById('gateMsg').textContent=String(e.message||''); }
+  b.disabled=false;
+};
+document.getElementById('gateCode').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('gateBtn').click(); });
+
 async function boot(){
+  if(!CODE()){ showGate(); return; }
   for(let i=0;i<3;i++){
     try{
       const r=await call();
+      if(r.gate){ localStorage.removeItem('code'); showGate(''); return; }
       r.names.forEach(n=>$('name').add(new Option(n)));
       $('name').value=localStorage.name||''; $('out').className=''; say('');
       refreshBinding(); return;
