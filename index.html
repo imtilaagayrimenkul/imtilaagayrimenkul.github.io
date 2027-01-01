@@ -76,9 +76,18 @@ input::placeholder{color:#6f6f6f}
 #adminBtn{background:transparent; border:0; color:var(--muted); font-weight:600; font-size:.92rem; padding:16px}
 #adminBox{display:none; margin-top:16px; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px}
 #adminBox h3{margin:0 0 12px; font-size:1.05rem}
-#adminBox table{width:100%; border-collapse:collapse; font-size:.9rem}
-#adminBox td,#adminBox th{padding:9px 6px; border-bottom:1px solid var(--line); text-align:right}
-#adminBox th{color:var(--muted); font-weight:700; font-size:.8rem}
+.p{border-top:1px solid var(--line); padding:14px 0}
+.p:first-child{border-top:0; padding-top:0}
+.phead{display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:10px}
+.pname{font-weight:800; font-size:1rem}
+.chip{font-size:.7rem; color:var(--muted); background:#111; border:1px solid var(--line); border-radius:999px; padding:3px 9px; white-space:nowrap}
+.times{display:grid; grid-template-columns:repeat(4,1fr); gap:6px; text-align:center}
+.times div{background:#111; border:1px solid var(--line); border-radius:12px; padding:7px 4px}
+.times span{display:block; font-size:.64rem; color:var(--muted); margin-bottom:3px; line-height:1.2}
+.times b{font-size:.95rem; font-variant-numeric:tabular-nums}
+.stats{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px; text-align:center}
+.stats span{display:block; font-size:.64rem; color:var(--muted); line-height:1.2}
+.stats b{font-size:.95rem; font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -160,7 +169,7 @@ input::placeholder{color:#6f6f6f}
 
 <script>
 const ADMIN=/(\?|&)admin=1/.test(location.search);
-const API_BASE='https://script.google.com/macros/s/AKfycbyfR78mzifc-26l67QTqb0L2ivWAAbhMJYzfXIJ1lDCRCBjWkhAIZN0drWc_bjxkKV6Qg/exec';
+const API_BASE='https://script.google.com/macros/s/AKfycbzBDg5VTOejDqnZ3hv6C0cT7NnKoUSToHu7F8pWnoApsZB13BB_yfQby7iOElXpVDjqWg/exec';
 const API=ADMIN?API_BASE+'?admin=1':API_BASE;
 const $=id=>document.getElementById(id);
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
@@ -240,6 +249,23 @@ $('sendAppt').onclick=()=>run(async name=>{
  $('appt').style.display='none'; $('where').value=''; return r;
 });
 
+function t(v){ return v || '—'; }
+function renderAdmin(list){
+ return list.map(s=>`<div class="p">
+  <div class="phead"><div class="pname">${s.name}</div><div class="chip">آخر تسجيل: ${s.lastType||'—'}</div></div>
+  <div class="times">
+   <div><span>حضور</span><b>${t(s.punchedToday)}</b></div>
+   <div><span>خروج</span><b>${t(s.outTime)}</b></div>
+   <div><span>بداية الاستراحة</span><b>${t(s.brkStart)}</b></div>
+   <div><span>نهاية الاستراحة</span><b>${t(s.brkEnd)}</b></div>
+  </div>
+  <div class="stats">
+   <div><span>أيام تأخير</span><b>${s.lateDays}</b></div>
+   <div><span>مستحق</span><b>${s.owed}</b></div>
+   <div><span>إجازات</span><b>${s.leaveDays||0}</b></div>
+  </div>
+ </div>`).join('');
+}
 const MANAGER_NAME='مدير العمل (علاء)';
 $('adminBtn').onclick=async()=>{
  const btns=document.querySelectorAll('button'); btns.forEach(b=>b.disabled=true);
@@ -248,8 +274,7 @@ $('adminBtn').onclick=async()=>{
  try{
   const a=await assert(MANAGER_NAME);
   const r=await call({action:'admin',name:MANAGER_NAME,...a});
-  const rows=(r.staff||[]).map(s=>`<tr><td>${s.name}</td><td>${s.punchedToday||'—'}</td><td>${s.lastType||''}</td><td>${s.lateDays}</td><td>${s.owed}</td><td>${s.leaveDays||0}</td></tr>`).join('');
-  $('adminTable').innerHTML='<table><tr><th>الاسم</th><th>حضور اليوم</th><th>آخر تسجيل</th><th>أيام تأخير</th><th>مستحق</th><th>إجازات</th></tr>'+rows+'</table>';
+  $('adminTable').innerHTML=renderAdmin(r.staff||[]);
   $('adminBox').style.display='block'; $('adminBox').scrollIntoView({behavior:'smooth',block:'start'});
   st.className='ok'; say('عرض اليوم '+r.date);
  }catch(e){ st.className='err'; say(e.name==='NotAllowedError'?'ألغيت البصمة، جرّب مرة تانية':String(e.message||'')); st.scrollIntoView({behavior:'smooth',block:'center'}); }
