@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>دوام İMTİLAA</title>
+<style>
+:root{color-scheme:light dark}
+body{font-family:system-ui,sans-serif;max-width:26rem;margin:auto;padding:1.5rem}
+h1{font-size:1.5rem}
+select,input,button{width:100%;box-sizing:border-box;font:inherit;padding:1rem;margin:.4rem 0;border-radius:.8rem;border:1px solid #8886}
+button{background:#146c5a;color:#fff;border:0;font-weight:700}
+button.ghost{background:#8883}
+button:disabled{opacity:.5}
+#out{text-align:center;font-size:1.1rem;min-height:3rem}
+#leave{display:none}
+#adminBox{display:none;margin-top:1rem}
+#adminBox table{width:100%;border-collapse:collapse;font-size:.95rem}
+#adminBox td,#adminBox th{padding:.4rem;border-bottom:1px solid #8884;text-align:right}
+.muted{font-size:.85rem;opacity:.75;text-align:center}
+</style>
+</head>
+<body>
+<h1>دوام İMTİLAA</h1>
+<select id="name"><option value="">اختر اسمك</option></select>
+<div id="acts"></div>
+
+<div id="leave">
+  <label class="muted">من تاريخ</label>
+  <input type="date" id="from">
+  <label class="muted">إلى تاريخ</label>
+  <input type="date" id="to">
+  <input id="reason" placeholder="سبب الإجازة (اختياري)">
+  <button id="sendLeave">إرسال الإجازة</button>
+</div>
+
+<div id="out"></div>
+
+<div id="regBox">
+  <p class="muted">أول مرة على هذا التلفون</p>
+  <input id="pin" inputmode="numeric" placeholder="الرقم السري">
+  <button id="reg" class="ghost">اربط التلفون ببصمتي</button>
+</div>
+
+<div id="adminBox">
+  <h3>عرض المدير</h3>
+  <div id="adminTable"></div>
+  <p class="muted">للقراءة فقط</p>
+</div>
+<button id="adminBtn" class="ghost">عرض المدير</button>
+
+<script>
+const API='https://script.google.com/macros/s/AKfycbzwsAFn2PRKIiVCCrvK2Ix6TNlaYpqwwBo5AaIC6qO6CW_d2WjBg_mPsvlfk5kTcsNgUw/exec';
+const $=id=>document.getElementById(id);
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const raw=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const say=t=>$('out').textContent=t;
+async function call(body){
+ const r=await(await fetch(API,body&&{method:'POST',body:JSON.stringify(body)})).json();
+ if(r.error) throw Error(r.error); return r;
+}
+const position=()=>new Promise(res=>navigator.geolocation.getCurrentPosition(
+ p=>res({lat:p.coords.latitude,lng:p.coords.longitude}),()=>res(null),{enableHighAccuracy:true,timeout:8000}));
+
+async function assert(name){
+ const {challenge,credId}=await call({action:'challenge',name});
+ if(!credId) throw Error('اربط تلفونك أولاً من الأسفل');
+ const c=await navigator.credentials.get({publicKey:{challenge:raw(challenge),
+ allowCredentials:[{type:'public-key',id:raw(credId)}],userVerification:'required'}});
+ return {credId:b64(c.rawId),clientData:b64(c.response.clientDataJSON),
+   authData:b64(c.response.getAuthenticatorData()),signature:b64(c.response.signature)};
+}
+
+async function run(fn){
+ const name=$('name').value; if(!name) return say('اختر اسمك أولاً');
+ localStorage.name=name;
+ const btns=document.querySelectorAll('button'); btns.forEach(b=>b.disabled=true); say('لحظة…');
+ try{ say((await fn(name)).ok); }
+ catch(e){ say(e.name==='NotAllowedError'?'ألغيت البصمة، جرّب مرة تانية':e.message); }
+ btns.forEach(b=>b.disabled=false);
+}
+
+$('reg').onclick=()=>run(async name=>{
+ const {challenge}=await call({action:'challenge',name});
+ const c=await navigator.credentials.create({publicKey:{
+ challenge:raw(challenge),rp:{name:'IMTILAA'},
+ user:{id:new TextEncoder().encode(name).slice(0,64),name,displayName:name},
+ pubKeyCredParams:[{type:'public-key',alg:-7}],
+ authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'}}});
+ return call({action:'register',name,pin:$('pin').value,credId:b64(c.rawId),
+ publicKey:b64(c.response.getPublicKey()),clientData:b64(c.response.clientDataJSON),
+ authData:b64(c.response.getAuthenticatorData())});
+});
+
+['حضور','بداية الاستراحة','نهاية الاستراحة','انصراف'].forEach(type=>{
+ const b=document.createElement('button'); b.textContent=type; $('acts').append(b);
+ b.onclick=()=>run(async name=>{
+ const where=position();
+ const a=await assert(name);
+ return call({action:'punch',name,type,pos:await where,...a});
+ });
+});
+
+// إجازة: زر خامس يفتح التاريخين
+const lb=document.createElement('button'); lb.textContent='إجازة'; lb.className='ghost'; $('acts').append(lb);
+lb.onclick=()=>{ const v=$('leave').style.display==='block'; $('leave').style.display=v?'none':'block'; };
+$('sendLeave').onclick=()=>run(async name=>{
+ if(!$('from').value||!$('to').value) throw Error('حدّد التاريخين');
+ const a=await assert(name);
+ return call({action:'punch',name,type:'إجازة',from:$('from').value,to:$('to').value,reason:$('reason').value,...a});
+});
+
+// عرض المدير
+$('adminBtn').onclick=()=>run(async name=>{
+ const a=await assert(name);
+ const r=await call({action:'admin',name,...a});
+ const rows=(r.staff||[]).map(s=>`<tr><td>${s.name}</td><td>${s.punchedToday||'—'}</td><td>${s.lastType||''}</td><td>${s.lateDays}</td><td>${s.owed}</td></tr>`).join('');
+ $('adminTable').innerHTML='<table><tr><th>الاسم</th><th>حضور اليوم</th><th>آخر تسجيل</th><th>أيام تأخير</th><th>مستحق</th></tr>'+rows+'</table>';
+ $('adminBox').style.display='block';
+ return {ok:'عرض اليوم '+r.date};
+});
+
+call().then(r=>{r.names.forEach(n=>$('name').add(new Option(n)));$('name').value=localStorage.name||'';say('')})
+ .catch(()=>say('تعذّر الاتصال'));
+</script>
+</body>
+</html>
