@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>دوام İMTİLAA</title>
 <style>
 :root{color-scheme:light dark}
@@ -13,7 +14,7 @@ button{background:#146c5a;color:#fff;border:0;font-weight:700}
 button.ghost{background:#8883}
 button:disabled{opacity:.5}
 #out{text-align:center;font-size:1.1rem;min-height:3rem}
-#leave{display:none}
+#leave,#appt{display:none}
 #adminBox{display:none;margin-top:1rem}
 #adminBox table{width:100%;border-collapse:collapse;font-size:.95rem}
 #adminBox td,#adminBox th{padding:.4rem;border-bottom:1px solid #8884;text-align:right}
@@ -34,11 +35,16 @@ button:disabled{opacity:.5}
   <button id="sendLeave">إرسال الإجازة</button>
 </div>
 
-<div id="out"></div>
+<div id="appt">
+  <input id="where" placeholder="وين رايح؟">
+  <button id="sendAppt">تسجيل الخروج للموعد</button>
+</div>
+
+<p id="out" role="status">جارٍ التحميل…</p>
 
 <div id="regBox">
   <p class="muted">أول مرة على هذا التلفون</p>
-  <input id="pin" inputmode="numeric" placeholder="الرقم السري">
+  <input id="pin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="الرقم السري">
   <button id="reg" class="ghost">اربط التلفون ببصمتي</button>
 </div>
 
@@ -50,7 +56,9 @@ button:disabled{opacity:.5}
 <button id="adminBtn" class="ghost">عرض المدير</button>
 
 <script>
-const API='https://script.google.com/macros/s/AKfycbzwsAFn2PRKIiVCCrvK2Ix6TNlaYpqwwBo5AaIC6qO6CW_d2WjBg_mPsvlfk5kTcsNgUw/exec';
+const ADMIN=/(\?|&)admin=1/.test(location.search);
+const API_BASE='https://script.google.com/macros/s/AKfycbzwsAFn2PRKIiVCCrvK2Ix6TNlaYpqwwBo5AaIC6qO6CW_d2WjBg_mPsvlfk5kTcsNgUw/exec';
+const API=ADMIN?API_BASE+'?admin=1':API_BASE;
 const $=id=>document.getElementById(id);
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
 const raw=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
@@ -66,7 +74,8 @@ async function assert(name){
  const {challenge,credId}=await call({action:'challenge',name});
  if(!credId) throw Error('اربط تلفونك أولاً من الأسفل');
  const c=await navigator.credentials.get({publicKey:{challenge:raw(challenge),
- allowCredentials:[{type:'public-key',id:raw(credId)}],userVerification:'required'}});
+ allowCredentials:[{type:'public-key',id:raw(credId)}],
+ authenticatorAttachment:'platform',userVerification:'required'}});
  return {credId:b64(c.rawId),clientData:b64(c.response.clientDataJSON),
    authData:b64(c.response.getAuthenticatorData()),signature:b64(c.response.signature)};
 }
@@ -92,36 +101,54 @@ $('reg').onclick=()=>run(async name=>{
  authData:b64(c.response.getAuthenticatorData())});
 });
 
-['حضور','بداية الاستراحة','نهاية الاستراحة','انصراف'].forEach(type=>{
+// الأزرار بترتيبها المطلوب
+const TYPES=['حضور','انصراف','بداية الاستراحة','نهاية الاستراحة','إجازة','إذن خروج ضمن أوقات العمل','عودة من الإذن','طالع على موعد'];
+TYPES.forEach(type=>{
  const b=document.createElement('button'); b.textContent=type; $('acts').append(b);
+ if(type==='إجازة'){ b.className='ghost'; b.onclick=()=>{ const v=$('leave').style.display==='block'; $('leave').style.display=v?'none':'block'; $('appt').style.display='none'; }; return; }
+ if(type==='طالع على موعد'){ b.className='ghost'; b.onclick=()=>{ const v=$('appt').style.display==='block'; $('appt').style.display=v?'none':'block'; $('leave').style.display='none'; }; return; }
  b.onclick=()=>run(async name=>{
- const where=position();
- const a=await assert(name);
- return call({action:'punch',name,type,pos:await where,...a});
+   const where=position();
+   const a=await assert(name);
+   return call({action:'punch',name,type,pos:await where,...a});
  });
 });
 
-// إجازة: زر خامس يفتح التاريخين
-const lb=document.createElement('button'); lb.textContent='إجازة'; lb.className='ghost'; $('acts').append(lb);
-lb.onclick=()=>{ const v=$('leave').style.display==='block'; $('leave').style.display=v?'none':'block'; };
 $('sendLeave').onclick=()=>run(async name=>{
  if(!$('from').value||!$('to').value) throw Error('حدّد التاريخين');
  const a=await assert(name);
  return call({action:'punch',name,type:'إجازة',from:$('from').value,to:$('to').value,reason:$('reason').value,...a});
 });
 
-// عرض المدير
+$('sendAppt').onclick=()=>run(async name=>{
+ if(!$('where').value.trim()) throw Error('اكتب وين رايح');
+ const a=await assert(name);
+ return call({action:'punch',name,type:'طالع على موعد',reason:$('where').value.trim(),...a});
+});
+
 $('adminBtn').onclick=()=>run(async name=>{
  const a=await assert(name);
  const r=await call({action:'admin',name,...a});
- const rows=(r.staff||[]).map(s=>`<tr><td>${s.name}</td><td>${s.punchedToday||'—'}</td><td>${s.lastType||''}</td><td>${s.lateDays}</td><td>${s.owed}</td></tr>`).join('');
- $('adminTable').innerHTML='<table><tr><th>الاسم</th><th>حضور اليوم</th><th>آخر تسجيل</th><th>أيام تأخير</th><th>مستحق</th></tr>'+rows+'</table>';
+ const rows=(r.staff||[]).map(s=>`<tr><td>${s.name}</td><td>${s.punchedToday||'—'}</td><td>${s.lastType||''}</td><td>${s.lateDays}</td><td>${s.owed}</td><td>${s.leaveDays||0}</td></tr>`).join('');
+ $('adminTable').innerHTML='<table><tr><th>الاسم</th><th>حضور اليوم</th><th>آخر تسجيل</th><th>أيام تأخير</th><th>مستحق</th><th>إجازات</th></tr>'+rows+'</table>';
  $('adminBox').style.display='block';
  return {ok:'عرض اليوم '+r.date};
 });
 
-call().then(r=>{r.names.forEach(n=>$('name').add(new Option(n)));$('name').value=localStorage.name||'';say('')})
- .catch(()=>say('تعذّر الاتصال'));
+async function refreshBinding(){
+  const name=$('name').value;
+  if(!name){ $('regBox').style.display='block'; return; }
+  try{ const {credId}=await call({action:'challenge',name});
+       $('regBox').style.display = credId ? 'none' : 'block'; }
+  catch(e){ $('regBox').style.display='block'; }
+}
+$('name').onchange=refreshBinding;
+
+call().then(r=>{
+  r.names.forEach(n=>$('name').add(new Option(n)));
+  $('name').value=localStorage.name||''; say('');
+  refreshBinding();
+}).catch(()=>say('تعذّر الاتصال'));
 </script>
 </body>
 </html>
