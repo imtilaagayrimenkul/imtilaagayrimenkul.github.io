@@ -77,7 +77,7 @@ async function assert(name){
  allowCredentials:[{type:'public-key',id:raw(credId)}],
  authenticatorAttachment:'platform',userVerification:'required'}});
  return {credId:b64(c.rawId),clientData:b64(c.response.clientDataJSON),
-   authData:b64(c.response.getAuthenticatorData()),signature:b64(c.response.signature)};
+   authData:b64(c.response.authenticatorData),signature:b64(c.response.signature)};
 }
 
 async function run(fn){
